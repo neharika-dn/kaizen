@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Production builds
+dist/
+build/
+
+# Environment & secret files
+.env
+.env.*
+!.env.example
+
+# Cache & build artifacts
+*.tsbuildinfo
+.vite/
+.cache/
+.vercel/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
