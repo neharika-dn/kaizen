@@ -25,7 +25,7 @@ export function ThemeBackdrop({
     >
       {theme === 'princess-diaries' && (
         <>
-          <svg className="absolute right-6 top-16 w-44 h-36 opacity-55" viewBox="0 0 160 120" fill="none">
+          <svg className={`absolute right-6 top-16 w-44 h-36 opacity-55 ${reduced ? '' : 'kz-float'}`} viewBox="0 0 160 120" fill="none">
             <path d="M24 84L14 38l32 22 34-40 34 40 32-22-10 46H24Z" fill="#F6D5DF" stroke="#C97B84" strokeWidth="2.2" />
             <circle cx="80" cy="16" r="5" fill="#E8C28B" />
             <circle cx="14" cy="32" r="3.5" fill="#E8C28B" />
@@ -36,7 +36,7 @@ export function ThemeBackdrop({
             <circle cx="96" cy="100" r="3.5" fill="#FFFDFD" stroke="#D9A7B0" strokeWidth="1.2" />
             <circle cx="112" cy="96" r="3.5" fill="#FFFDFD" stroke="#D9A7B0" strokeWidth="1.2" />
           </svg>
-          <svg className="absolute left-6 bottom-8 w-32 h-32 opacity-40" viewBox="0 0 100 100" fill="none">
+          <svg className={`absolute left-6 bottom-8 w-32 h-32 opacity-40 ${reduced ? '' : 'kz-pulse-glow'}`} viewBox="0 0 100 100" fill="none">
             <path d="M50 50C32 28 10 32 14 52c4 14 24 8 36-2Zm0 0c18-20 40-16 36 2-4 14-24 8-36-2Zm0 0L38 86m12-36 12 36" fill="#F9C5D1" stroke="#C97B84" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </>
@@ -245,7 +245,7 @@ export function ThemeBackdrop({
 
       {theme === 'coquette-diary' && (
         <>
-          <svg className="absolute right-10 top-20 w-28 h-28 opacity-55" viewBox="0 0 100 100" fill="none">
+          <svg className={`absolute right-10 top-20 w-28 h-28 opacity-55 ${reduced ? '' : 'kz-float'}`} viewBox="0 0 100 100" fill="none">
             <path d="M50 50C35 30 14 34 18 50c3 12 22 8 32 0Zm0 0c15-20 36-16 32 0-3 12-22 8-32 0Zm0 0L38 82m12-32 12 32" fill="#FDE2E8" stroke="#C97383" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <svg className="absolute left-8 bottom-8 w-24 h-24 opacity-40" viewBox="0 0 100 100" fill="none">

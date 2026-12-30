@@ -6,6 +6,7 @@ interface ThemeProgressBarProps {
   percent: number;
   themeOverride?: ThemeId;
   height?: 'md' | 'lg';
+  compact?: boolean;
   showPercentLabel?: boolean;
   label?: string;
 }
@@ -18,6 +19,7 @@ export function ThemeProgressBar({
   percent,
   themeOverride,
   height = 'md',
+  compact = false,
   showPercentLabel = false,
   label,
 }: ThemeProgressBarProps) {
@@ -25,10 +27,10 @@ export function ThemeProgressBar({
   const theme = themeOverride ?? activeTheme;
   const reduced = useReducedMotion();
   const clamped = Math.min(100, Math.max(0, percent));
-  const decorationsOn = profile?.decorative_effects_enabled !== false;
+  const decorationsOn = !compact && profile?.decorative_effects_enabled !== false;
 
   const isLg = height === 'lg';
-  const trackHeight = isLg ? 'h-5' : 'h-3.5';
+  const trackHeight = isLg ? 'h-5' : compact ? 'h-2.5' : 'h-3.5';
 
   return (
     <div className="w-full space-y-2">
@@ -38,11 +40,11 @@ export function ThemeProgressBar({
         </p>
       )}
 
-      <div className="relative py-2">
+      <div className={`relative ${decorationsOn ? 'pt-5 pb-1.5' : 'py-1.5'}`}>
         {/* Top / Wrapping Theme Ornaments */}
         {decorationsOn && theme === 'secret-garden' && (
           <svg
-            className="pointer-events-none absolute -top-5 -left-2 w-[104%] h-14 z-10 overflow-visible"
+            className="pointer-events-none absolute -top-2 -left-2 w-[104%] h-14 z-10 overflow-visible"
             viewBox="0 0 420 56"
             preserveAspectRatio="none"
             fill="none"
@@ -94,7 +96,7 @@ export function ThemeProgressBar({
 
         {decorationsOn && theme === 'mermaidcore' && (
           <svg
-            className="pointer-events-none absolute -top-3.5 left-0 w-full h-11 z-10 overflow-visible"
+            className="pointer-events-none absolute -top-0.5 left-0 w-full h-11 z-10 overflow-visible"
             viewBox="0 0 420 44"
             preserveAspectRatio="none"
             fill="none"
@@ -121,7 +123,7 @@ export function ThemeProgressBar({
 
         {decorationsOn && (theme === 'princess-diaries' || theme === 'coquette-diary') && (
           <svg
-            className="pointer-events-none absolute -top-4 left-0 w-full h-12 z-10 overflow-visible"
+            className="pointer-events-none absolute -top-1 left-0 w-full h-12 z-10 overflow-visible"
             viewBox="0 0 420 48"
             preserveAspectRatio="none"
             fill="none"
@@ -146,7 +148,7 @@ export function ThemeProgressBar({
 
         {decorationsOn && (theme === 'sweet-treats' || theme === 'strawberry-girl') && (
           <svg
-            className="pointer-events-none absolute -top-4 left-0 w-full h-12 z-10 overflow-visible"
+            className="pointer-events-none absolute -top-1 left-0 w-full h-12 z-10 overflow-visible"
             viewBox="0 0 420 48"
             preserveAspectRatio="none"
             fill="none"
@@ -178,7 +180,7 @@ export function ThemeProgressBar({
 
         {decorationsOn && (theme === 'dark-mafia' || theme === 'old-money' || theme === 'dark-academia') && (
           <svg
-            className="pointer-events-none absolute -top-2.5 left-0 w-full h-10 z-10 overflow-visible"
+            className="pointer-events-none absolute top-0 left-0 w-full h-10 z-10 overflow-visible"
             viewBox="0 0 420 40"
             preserveAspectRatio="none"
             fill="none"
@@ -190,7 +192,7 @@ export function ThemeProgressBar({
 
         {decorationsOn && (theme === 'enchanted-realm' || theme === 'dreamscape') && (
           <svg
-            className="pointer-events-none absolute -top-3.5 left-0 w-full h-11 z-10 overflow-visible"
+            className="pointer-events-none absolute -top-0.5 left-0 w-full h-11 z-10 overflow-visible"
             viewBox="0 0 420 44"
             preserveAspectRatio="none"
             fill="none"
@@ -238,8 +240,11 @@ export function ThemeProgressBar({
             animate={{ width: `${clamped}%` }}
             transition={reduced ? { duration: 0 } : { duration: 0.55, ease: 'easeOut' }}
           >
-            {/* Specular gloss highlight */}
+            {/* Specular gloss highlight & animated shimmer */}
             <div className="absolute inset-x-1 top-0.5 h-[35%] rounded-full bg-white/35 pointer-events-none" />
+            {!reduced && clamped > 0 && (
+              <div className="kz-shimmer absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none" />
+            )}
           </motion.div>
         </div>
       </div>
@@ -264,12 +269,15 @@ export function CardOrnament({
   theme: ThemeId;
   disabled?: boolean;
 }) {
+  const reduced = useReducedMotion();
   if (disabled) return null;
+  const floatCls = reduced ? '' : 'kz-float';
+  const glowCls = reduced ? '' : 'kz-pulse-glow';
 
   if (theme === 'secret-garden') {
     return (
       <svg
-        className="pointer-events-none absolute -right-2 -bottom-2 w-28 h-28 opacity-45"
+        className={`pointer-events-none absolute -right-2 -bottom-2 w-28 h-28 opacity-45 ${floatCls}`}
         viewBox="0 0 120 120"
         fill="none"
         aria-hidden
@@ -287,7 +295,7 @@ export function CardOrnament({
   if (theme === 'mermaidcore') {
     return (
       <svg
-        className="pointer-events-none absolute right-2 bottom-2 w-24 h-24 opacity-50"
+        className={`pointer-events-none absolute right-2 bottom-2 w-24 h-24 opacity-50 ${floatCls}`}
         viewBox="0 0 100 100"
         fill="none"
         aria-hidden
@@ -304,7 +312,7 @@ export function CardOrnament({
   if (theme === 'princess-diaries' || theme === 'coquette-diary') {
     return (
       <svg
-        className="pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-45"
+        className={`pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-45 ${floatCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -321,7 +329,7 @@ export function CardOrnament({
   if (theme === 'sweet-treats' || theme === 'strawberry-girl') {
     return (
       <svg
-        className="pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-45"
+        className={`pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-45 ${floatCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -338,7 +346,7 @@ export function CardOrnament({
   if (theme === 'enchanted-realm') {
     return (
       <svg
-        className="pointer-events-none absolute right-2 bottom-2 w-24 h-24 opacity-50"
+        className={`pointer-events-none absolute right-2 bottom-2 w-24 h-24 opacity-50 ${glowCls}`}
         viewBox="0 0 100 100"
         fill="none"
         aria-hidden
@@ -383,7 +391,7 @@ export function CardOrnament({
   if (theme === 'diva-mode') {
     return (
       <svg
-        className="pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50"
+        className={`pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50 ${glowCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -397,7 +405,7 @@ export function CardOrnament({
   if (theme === 'sassy-unbothered') {
     return (
       <svg
-        className="pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50"
+        className={`pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50 ${floatCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -411,7 +419,7 @@ export function CardOrnament({
   if (theme === 'y2k-pop') {
     return (
       <svg
-        className="pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50"
+        className={`pointer-events-none absolute right-3 bottom-2 w-20 h-20 opacity-50 ${glowCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -424,7 +432,7 @@ export function CardOrnament({
   if (theme === 'sunshine-club') {
     return (
       <svg
-        className="pointer-events-none absolute right-2 bottom-2 w-20 h-20 opacity-55"
+        className={`pointer-events-none absolute right-2 bottom-2 w-20 h-20 opacity-55 ${glowCls}`}
         viewBox="0 0 90 90"
         fill="none"
         aria-hidden
@@ -465,7 +473,7 @@ export function CardOrnament({
   if (theme === 'dreamscape') {
     return (
       <svg
-        className="pointer-events-none absolute right-2 bottom-2 w-24 h-16 opacity-60 text-white"
+        className={`pointer-events-none absolute right-2 bottom-2 w-24 h-16 opacity-60 text-white ${floatCls}`}
         viewBox="0 0 120 70"
         fill="currentColor"
         aria-hidden

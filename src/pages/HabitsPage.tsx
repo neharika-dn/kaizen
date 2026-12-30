@@ -194,7 +194,7 @@ export function HabitsPage() {
                 </div>
 
                 {/* Theme-ornamented habit progress bar */}
-                <ThemeProgressBar percent={weekPct} />
+                <ThemeProgressBar percent={weekPct} compact />
               </div>
             );
           })}

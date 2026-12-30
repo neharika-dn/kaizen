@@ -430,7 +430,7 @@ export function DashboardPage() {
                       <span className="font-medium truncate">{g.title}</span>
                       <span className="text-[var(--kz-text-muted)]">{g.progress}%</span>
                     </div>
-                    <ThemeProgressBar percent={g.progress} />
+                    <ThemeProgressBar percent={g.progress} compact />
                   </div>
                 ))}
               </div>

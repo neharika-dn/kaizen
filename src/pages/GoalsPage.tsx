@@ -143,7 +143,7 @@ export function GoalsPage() {
                     <span>Progress</span>
                     <span>{g.progress}%</span>
                   </div>
-                  <ThemeProgressBar percent={g.progress} />
+                  <ThemeProgressBar percent={g.progress} compact />
                   <input
                     type="range"
                     min={0}

@@ -754,6 +754,11 @@
   100% { transform: scale(1.9); opacity: 0; }
 }
 
+@keyframes kzShimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
 .kz-float {
   animation: kzFloat 5.5s ease-in-out infinite;
 }
@@ -762,9 +767,14 @@
   animation: kzPulseGlow 3.2s ease-in-out infinite;
 }
 
+.kz-shimmer {
+  animation: kzShimmer 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kz-float,
-  .kz-pulse-glow {
+  .kz-pulse-glow,
+  .kz-shimmer {
     animation: none !important;
   }
   * {
