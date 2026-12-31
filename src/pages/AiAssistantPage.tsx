@@ -32,6 +32,10 @@ export function AiAssistantPage() {
   const [mode, setMode] = useState<'assistant' | 'weekly-plan' | 'breakdown'>('assistant');
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastRequest, setLastRequest] = useState<{
+    reqMode: 'tomorrow-blueprint' | 'assistant' | 'weekly-plan' | 'breakdown';
+    customPrompt?: string;
+  } | null>(null);
   const [planResult, setPlanResult] = useState<AiPlanResponse | null>(null);
   const [editableSuggestions, setEditableSuggestions] = useState<
     Array<AiSuggestedChange & { selected: boolean }>
@@ -68,6 +72,7 @@ export function AiAssistantPage() {
     reqMode: 'tomorrow-blueprint' | 'assistant' | 'weekly-plan' | 'breakdown',
     customPrompt?: string
   ) => {
+    setLastRequest({ reqMode, customPrompt });
     setLoadingPlan(true);
     setErrorMsg(null);
     setAppliedMessage(null);
@@ -325,9 +330,21 @@ export function AiAssistantPage() {
       )}
 
       {errorMsg && (
-        <div className="kz-card p-4 border-rose-500/40 text-xs text-rose-400 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          {errorMsg}
+        <div className="kz-card p-4 border-rose-500/40 text-xs text-rose-500 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          {lastRequest && (
+            <button
+              type="button"
+              disabled={loadingPlan}
+              onClick={() => requestAiPlan(lastRequest.reqMode, lastRequest.customPrompt)}
+              className="px-3 py-1.5 rounded-lg border border-rose-400/50 hover:bg-rose-500/10 font-semibold cursor-pointer disabled:opacity-50"
+            >
+              Try Again
+            </button>
+          )}
         </div>
       )}
 

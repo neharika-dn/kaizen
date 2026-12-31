@@ -1,7 +1,99 @@
 import type { AiPlanRequest, AiPlanResponse } from '../../src/types/ai.js';
 export type { AiPlanRequest, AiPlanResponse, AiSuggestedChange } from '../../src/types/ai.js';
 
-const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'] as const;
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+] as const;
+
+const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formatGeminiError(status: number, rawDetail: string): string {
+  let apiMessage = '';
+  try {
+    const parsed = JSON.parse(rawDetail) as { error?: { message?: string } };
+    apiMessage = parsed?.error?.message?.trim() ?? '';
+  } catch {
+    apiMessage = rawDetail.trim();
+  }
+
+  if (status === 503) {
+    return 'Google Gemini is temporarily experiencing high demand (503). Please wait a few seconds and click Try Again.';
+  }
+  if (status === 429) {
+    return 'Gemini free-tier rate limit was reached (429). Please wait ~20 seconds and click Try Again.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Gemini API key was rejected or lacks permission. Please verify GEMINI_API_KEY in Vercel Environment Variables.';
+  }
+  return apiMessage ? `Gemini API error (${status}): ${apiMessage}` : `Gemini API error (${status})`;
+}
+
+async function fetchGeminiOnce(
+  modelName: string,
+  key: string,
+  systemPrompt: string,
+  userContent: string
+): Promise<Response> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    modelName
+  )}:generateContent?key=${encodeURIComponent(key)}`;
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: 'application/json',
+  };
+  if (!modelName.startsWith('gemini-3')) {
+    generationConfig.temperature = 0.4;
+  }
+
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: userContent }] }],
+      generationConfig,
+    }),
+  });
+}
+
+async function discoverFallbackGeminiModels(
+  key: string,
+  alreadyTried: Set<string>
+): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+    return (data.models ?? [])
+      .filter(
+        (m) =>
+          m.name?.startsWith('models/gemini-') &&
+          m.supportedGenerationMethods?.includes('generateContent') &&
+          !/embedding|tts|image|audio|live|robotics|computer-use/i.test(m.name)
+      )
+      .map((m) => m.name!.replace(/^models\//, ''))
+      .filter((id) => !alreadyTried.has(id))
+      .sort((a, b) => {
+        const score = (s: string) =>
+          (s.includes('flash') ? 0 : 2) + (s.includes('lite') ? 0 : 1);
+        return score(a) - score(b);
+      })
+      .slice(0, 3);
+  } catch {
+    return [];
+  }
+}
 
 export function getAiConfig() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -91,52 +183,59 @@ export async function generateAiPlan(req: AiPlanRequest): Promise<AiPlanResponse
   });
 
   if (cfg.provider === 'gemini') {
-    const candidateModels = process.env.AI_MODEL?.trim()
-      ? [cfg.model]
-      : [...DEFAULT_GEMINI_MODELS];
+    const pinnedModel = process.env.AI_MODEL?.trim();
+    const candidateModels = pinnedModel ? [cfg.model] : [...DEFAULT_GEMINI_MODELS];
+    const tried = new Set<string>();
 
-    let lastError = 'Failed to reach Gemini API';
-    for (const modelName of candidateModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        modelName
-      )}:generateContent?key=${encodeURIComponent(cfg.key)}`;
-      const generationConfig: Record<string, unknown> = {
-        responseMimeType: 'application/json',
-      };
-      if (!modelName.startsWith('gemini-3')) {
-        generationConfig.temperature = 0.4;
+    let lastStatus = 500;
+    let lastDetail = 'Failed to reach Gemini API';
+
+    const tryModels = async (models: string[]): Promise<AiPlanResponse | null> => {
+      for (const modelName of models) {
+        if (tried.has(modelName)) continue;
+        tried.add(modelName);
+
+        let response = await fetchGeminiOnce(modelName, cfg.key, systemPrompt, userContent);
+        // Quick retry once on transient high-demand / rate-limit spikes before falling back
+        if (TRANSIENT_STATUSES.has(response.status)) {
+          await sleep(750);
+          response = await fetchGeminiOnce(modelName, cfg.key, systemPrompt, userContent);
+        }
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!raw) throw new Error('Empty response from Gemini API');
+          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          const parsed = JSON.parse(cleaned) as Omit<AiPlanResponse, 'provider'>;
+          return { ...parsed, provider: 'gemini' };
+        }
+
+        lastStatus = response.status;
+        lastDetail = await response.text();
+
+        // Hard failures (bad key, malformed request) should fail immediately rather than looping
+        if (response.status !== 404 && !TRANSIENT_STATUSES.has(response.status)) {
+          throw new Error(formatGeminiError(lastStatus, lastDetail));
+        }
       }
+      return null;
+    };
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userContent }] }],
-          generationConfig,
-        }),
-      });
+    const primaryResult = await tryModels(candidateModels);
+    if (primaryResult) return primaryResult;
 
-      if (response.ok) {
-        const data = (await response.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!raw) throw new Error('Empty response from Gemini API');
-        const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-        const parsed = JSON.parse(cleaned) as Omit<AiPlanResponse, 'provider'>;
-        return { ...parsed, provider: 'gemini' };
-      }
-
-      const detail = await response.text();
-      lastError = `Gemini API error (${response.status}): ${detail}`;
-      // Retry next model only when the model itself is unavailable (404 / NOT_FOUND)
-      if (response.status !== 404) {
-        throw new Error(lastError);
+    if (!pinnedModel) {
+      const discovered = await discoverFallbackGeminiModels(cfg.key, tried);
+      if (discovered.length > 0) {
+        const fallbackResult = await tryModels(discovered);
+        if (fallbackResult) return fallbackResult;
       }
     }
 
-    throw new Error(lastError);
+    throw new Error(formatGeminiError(lastStatus, lastDetail));
   }
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
